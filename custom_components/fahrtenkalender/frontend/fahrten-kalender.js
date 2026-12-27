@@ -35,7 +35,7 @@
  *                               Automationen, die sonst Google Maps starten)
  *   hinweis_navigation: "…"     Erklärung unter „Navigation“
  */
-const FK_VERSION = "1.17.0";
+const FK_VERSION = "1.17.1";
 
 // ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
 // Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
@@ -1880,6 +1880,10 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
       const an = (art, f) => wurzel.addEventListener(art, f, true);
       an("pointerdown", (e) => this.runter(e));
       an("mousedown", (e) => {
+        // Ohne frisches pointerdown hier prüfen: Am Handy schluckt der Griff zum Vergrößern niedriger Textfelder (unten rechts,
+        // für Finger größer) die Berührung, nur mousedown und click kommen an (seit 28.12.2026).
+        const t = this.treffer;
+        if (!t || t.el !== e.target || Date.now() - t.zeit > 2500) this.runter(e);
         if (this.treffer && this.treffer.el === e.target) e.preventDefault(); // Fokus und Einfügemarke bleiben, wo sie sind
       });
       an("click", (e) => this.klick(e));
