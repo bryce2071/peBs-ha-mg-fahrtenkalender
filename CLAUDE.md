@@ -55,6 +55,16 @@ Tests: `python -m pytest -q tests`.
   ältere Titel werden weiter erkannt.
 - Fahrzeuge ohne Ladeplanung (z. B. ein Benziner) haben kein Ladeziel und kein „zuhause nur Sonne“.
 
+## Zusammenspiel mit der Ladeplanung des Nutzers
+
+- Ladeplanung und Fahrzeugplan des Nutzers sind keine eigene Integration (Paket und Pyscript in Home Assistant,
+  Sicherung im privaten Repo peBs-mg-ladeautomatik). Sie lesen die Titel dieses Kalenders – Fahrzeug vorne, dann die
+  Person, dann Ladeziel, „zuhause nur Sonne“ oder „nach Strecke“ –, und der Fahrzeugplan schreibt selbst solche Titel.
+  Ändert sich hier die Titel-Konvention oder ein Fahrzeugname, dort mitziehen (`mg_laden.yaml`, `fahrzeugplan.py`) –
+  und umgekehrt.
+- Änderungen im Kalender erkennt die Ladeplanung über einen eigenen Fingerabdruck-Sensor, den die Karte auch als
+  `signatur_entity` nutzt; das Ereignis `fahrtenkalender_geaendert` wertet sie nicht aus (Stand 28.12.2026).
+
 ## Versionsnummern und Releases
 
 - Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.
