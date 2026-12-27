@@ -35,7 +35,18 @@
  *                               Automationen, die sonst Google Maps starten)
  *   hinweis_navigation: "…"     Erklärung unter „Navigation“
  */
-const FK_VERSION = "1.16.2";
+const FK_VERSION = "1.17.0";
+
+// ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
+// Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
+// zeit: ISO-Text, Millisekunden oder leer (dann „noch nie“). Reiner Text ohne HTML.
+const pebsStand = (zeit) => {
+  const d = new Date(typeof zeit === "string" ? zeit.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T") : zeit || NaN);
+  if (Number.isNaN(d.getTime())) return "Zuletzt aktualisiert: noch nie";
+  const z = (n) => String(n).padStart(2, "0");
+  return `Zuletzt aktualisiert: ${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}, ${z(d.getHours())}:${z(d.getMinutes())} Uhr`;
+};
+
 const DOMAIN = "fahrtenkalender";
 const WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const WT_LANG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
@@ -576,6 +587,7 @@ export function hilfeAllgemeinHtml(m) {
     `<b>Speichern:</b> Der Knopf in der Maske (Speichern, Merken) blinkt „Wird gespeichert …“. Danach schließt sich die Maske und die Karte meldet, was eingetragen ist – klappt es nicht, bleibt sie offen, der Knopf zeigt rot „✗ Nicht gespeichert“ und der Grund steht in der Maske.`,
     `<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, aktualisiert sich die Karte nicht, damit die Markierung bleibt; danach holt sie es nach.`,
     `<b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.`,
+    `<b>Zuletzt aktualisiert (neu in 1.17):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.`,
     `<b>⟳ Termine neu abholen:</b> Drückst du das ⟳ oben, dreht es sich mit pulsierendem Ring, bis die Termine neu abgeholt sind – danach kurz ein grünes ✓, bei einem Problem ein rotes ⚠. Lädt die Karte von selbst neu, dreht sich das ⟳ ebenfalls.`,
     `<b>Ansicht bleibt stehen (neu in 1.16):</b> Was du antippst, bleibt an seiner Stelle auf dem Bildschirm – auch wenn die Karte neu zeichnet oder kurz lädt. Verschwindet es (etwa weil es erledigt ist), rückt das Nächste an seinen Platz. Aufgeklapptes rollt nur so weit ins Bild, dass sein Anfang zu sehen ist – nie mehr von selbst ganz nach oben. Sobald du selbst rollst, hält die Karte nichts mehr fest.`,
   ]);
@@ -701,6 +713,7 @@ export function karteHtml(m) {
   <button class="knopf" data-a="neu">${icon("mdi:plus")}Fahrt</button>
 </div>
 ${status}
+${m.geladenUm ? `<div class="pebs-stand">${pebsStand(m.geladenUm)}</div>` : ""}
 ${hilfeAllgemeinHtml(m)}
 <div class="inhalt">${hilfeAnsichtHtml(m)}${imPk ? geloeschtHtml(m) : m.ansicht === "monat" ? monatHtml(m) : listeHtml(m)}</div>
 </ha-card>`;
@@ -826,6 +839,7 @@ ha-card { padding: 12px 12px 10px; }
 .kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .titel { font-size: 1.1em; font-weight: 500; width: 100%; }
 .spacer { flex: 1; }
+.pebs-stand { font-size: 12px; line-height: 1.35; color: var(--secondary-text-color); }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; }
 .seg button { border: 0; background: none; color: var(--primary-text-color); padding: 6px 14px; font: inherit; cursor: pointer; }
 .seg button.an { background: var(--primary-color); color: var(--text-primary-color, #fff); }
@@ -1822,6 +1836,7 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
       .pebs-ak-laeuft::after, .pebs-ak-laeuft.pebs-ak-rund, .pebs-ak-ok .pebs-ak-ikon, .pebs-ak-fehler { animation:none; }
     }
   `;
+
   // ------------------------------------------------------------------ Ende „Animierter Aktualisieren-Knopf“
 
   // ------------------------------------------------------------------ ✕ zum Leeren (gleich in allen peBs-Karten)
@@ -2655,6 +2670,7 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
           .sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0));
         this._fehler = "";
         this._geladen = true;
+        this._geladenUm = Date.now();
       } catch (err) {
         if (nr !== this._ladeNr) return;
         this._fehler = "Kalender nicht erreichbar: " + ((err && (err.body && err.body.message)) || (err && err.message) || String(err));
@@ -2684,6 +2700,7 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
         tag: this._tag,
         tage: this._tage,
         laedt: this._laedt,
+        geladenUm: this._geladenUm,
         fehler: this._fehler,
         meldung: this._meldung,
         abfahrtStd: this._abfahrtStd(),
