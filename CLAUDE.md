@@ -1,5 +1,60 @@
 # Hinweise für Claude
 
+## Überblick
+
+Domain `fahrtenkalender`, Karte `custom:fahrten-kalender` (lädt die Integration selbst), Anzeigename „peBs Fahrten-Kalender“.
+
+- Geplante Fahrten stehen in einem Kalender von Home Assistant (eigener Google-Kalender). Der Titel sagt, wer mit
+  welchem Fahrzeug fährt und – bei Fahrzeugen mit Ladeplanung – wie weit geladen wird: `<Fahrzeug> <Person> <Ladeziel>%`,
+  `… zuhause nur Sonne`, `… nach Strecke`, mit der Kartenoption `navigation` auch `… ohne Navi`. Eine eigene
+  Ladeplanung liest nur die Titel.
+- Karte: Liste der nächsten Tage (Zeitraum umstellbar) oder Monat. Fahrt antippen = bearbeiten (bei Serien nur dieser
+  Termin oder die ganze Serie), überspringen, löschen „ab hier“ oder ganz; „+ Fahrt“ auch als Serie (täglich – auch nur
+  an angehakten Wochentagen –, wöchentlich, monatlich, jährlich; Ende am Datum oder nach Anzahl).
+- Fahrziel-Favoriten (eine Liste für alle Geräte) und zuletzt genutzte Ziele zum Antippen; in den Termin kommt immer
+  die volle Adresse.
+- Papierkorb (10 Tage, einstellbar) mit Wiederherstellen und „Rückgängig“ direkt nach dem Löschen.
+- Nach jeder Änderung das Ereignis `fahrtenkalender_geaendert` (frei wählbar), damit eine Ladeplanung sofort neu rechnet.
+
+Entstanden im Nov 2026 als eigene Karte mit Pyscript-Diensten für die Ladeplanung des Nutzers, im Dez 2026 zur
+Integration umgebaut.
+
+## Thema → Datei
+
+Zuerst hier nachsehen und nur die genannten Dateien öffnen. Pfade unter `custom_components/fahrtenkalender/`; „Karte“ =
+`frontend/fahrten-kalender.js`. „Einstieg“ sind Klassen und Funktionen zum Suchen mit `grep`. Kommt eine Funktion dazu
+oder zieht sie um, Überblick und Tabelle mitpflegen.
+
+| Thema | Dateien | Einstieg |
+| --- | --- | --- |
+| Dienste, Fahrt speichern und löschen, Serien | `kern.py` | `FahrtenKalenderKern`, `async_fahrt_speichern`, `async_fahrt_loeschen` |
+| Papierkorb, Wiederherstellen, Ausnahmen einer Serie zurückholen | `kern.py` | `_pk_vorher`, `_wiederherstellen`, `_ausnahmen_wieder` |
+| Favoriten, Neu laden | `kern.py` | `async_favorit_speichern`, `async_favorit_loeschen`, `async_neu_laden` |
+| Titel, Wiederholungsregel, Regeltext, erster Wochentag | `regeln.py` | `titel_bauen`, `regel_bauen`, `regel_text`, `erster_wochentag` |
+| Kalender-Entität, Google-Schnittstelle für Serien | `kalender.py` | `entitaet`, `Google`, `google` |
+| Sensoren Papierkorb und Favoriten | `sensor.py` | `PapierkorbSensor`, `FavoritenSensor` |
+| Einrichtung und Optionen (Kalender, Personen, Fahrzeuge) | `config_flow.py` | `schema`, `pruefen` |
+| Karte laden, Einstellungen für die Karte | `__init__.py` | `_frontend_anmelden`, `ws_einstellungen` |
+| Karte: Titel lesen und bauen, Regeln (ohne DOM, in Node testbar) | Karte | `titelInfo`, `titelBauen`, `fahrzeugImTitel` |
+| Karte: Fahrziel, Papierkorb, Darstellung, Dialog | Karte |  |
+
+Karte: Die Abschnitte stehen als Kommentar im Code (`grep -n -- "// ---"`), z. B. „Fahrziel: Favoriten und zuletzt
+genutzte Ziele“, „Gelöschte Fahrten“, „Darstellung“.
+
+Tests: `python -m pytest -q tests`.
+
+## Festlegungen des Nutzers (Nov 2026)
+
+- „Täglich“ geht auch nur an angehakten Wochentagen (z. B. Mo–Fr); ohne Haken gelten alle 7 Tage. Eine neue Serie
+  beginnt am ersten angehakten Wochentag (`erster_wochentag`).
+- In den Termin kommt die volle Adresse eines Favoriten, nicht sein Name – Google Maps findet Kürzel oft falsch (z. B.
+  über 1.000 km Strecke für ein Ziel in der Nähe).
+- Neue Fahrten sind mit Ladeziel 100 % vorbelegt (`ladeziel_standard`); Titel ohne % zählen als 100 %, „nach Strecke“
+  nur, wenn es ausdrücklich so gewählt ist.
+- „zuhause nur Sonne“ (früher „nicht laden“) = für diese Fahrt zuhause kein Netzstrom, z. B. weil am Ziel geladen wird;
+  ältere Titel werden weiter erkannt.
+- Fahrzeuge ohne Ladeplanung (z. B. ein Benziner) haben kein Ladeziel und kein „zuhause nur Sonne“.
+
 ## Versionsnummern und Releases
 
 - Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.
