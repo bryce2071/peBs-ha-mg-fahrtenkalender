@@ -35,7 +35,7 @@
  *                               Automationen, die sonst Google Maps starten)
  *   hinweis_navigation: "…"     Erklärung unter „Navigation“
  */
-const FK_VERSION = "1.16.1";
+const FK_VERSION = "1.16.2";
 const DOMAIN = "fahrtenkalender";
 const WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const WT_LANG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
@@ -626,7 +626,7 @@ export function listeHtml(m) {
   const bis = dAdd(h, m.tage);
   const evs = m.events.filter((e) => e.datum >= h && e.datum < bis);
   const naechster = zeitraumListe(m.tage).find((t) => t > m.tage);
-  const mehr = naechster ? `<button class="mehr" data-a="mehr" data-v="${naechster}">Mehr anzeigen (${zeitraumText(naechster)})</button>` : "";
+  const mehr = naechster ? `<button class="mehr" data-a="mehr" data-pebs-weiter data-v="${naechster}">Mehr anzeigen (${zeitraumText(naechster)})</button>` : "";
   if (!evs.length) {
     return `<div class="leer">Keine Fahrten in den nächsten ${zeitraumText(m.tage, true)}.<br><button class="knopf" data-a="neu">${icon("mdi:plus")}Fahrt eintragen</button></div>${mehr}`;
   }
@@ -982,6 +982,8 @@ function gemerkt(k) {
 // Anfang zu sehen ist ({ ganz: true }: das ganze Element, wenn es passt); nur Sprünge aus einer anderen Karte dürfen
 // mit { oben: true } an den oberen Rand. Erkannt werden Elemente am Merkmal (data-…, id, name, for, href; sonst Tag und
 // Klassen) und ihrer Nummer darunter – so übersteht der Halt das Neuzeichnen (innerHTML).
+// „Weitere zeigen“ (Attribut data-pebs-weiter am Knopf, bei Umschaltern nur im zugeklappten Zustand): gehalten wird,
+// was über dem Knopf steht, nicht der Knopf oder das Nächste – neue Zeilen wachsen nach unten, die Ansicht bleibt stehen.
 // Einbinden: PebsPosition.anbinden(this.shadowRoot) direkt nach attachShadow; mehrfaches Anbinden schadet nicht.
 class PebsPosition {
   static anbinden(wurzel) {
@@ -1192,6 +1194,9 @@ class PebsPosition {
     kette.sort((a, b) => b.sel.includes("[") - a.sel.includes("["));
     const oben = this.obenFinden();
     if (oben) kette.push(oben); // zur Not: was oben im Bild ist
+    const weiter = pfad.find((n) => n?.nodeType === 1 && n.hasAttribute?.("data-pebs-weiter"));
+    const fest = weiter ? this.darueber(weiter) : null;
+    if (fest) kette.splice(0, kette.length, fest);
     if (!kette.length) return;
     PebsPosition.alle.add(this);
     this.anschliessen();
@@ -1199,6 +1204,18 @@ class PebsPosition {
     this.halt = { kette, seit: jetzt, ende: jetzt + PebsPosition.FENSTER, max: jetzt + PebsPosition.MAX,
       hoehe: host.getBoundingClientRect().height || 0 };
     this.wecker();
+  }
+
+  // Was über einem Knopf „Weitere zeigen“ steht (am Knopf hochsteigen, bis davor etwas mit Merkmal kommt)
+  darueber(knopf) {
+    for (let n = knopf; n && n.getRootNode?.() === this.wurzel; n = n.parentElement) {
+      const oben = n.getBoundingClientRect().top;
+      for (let v = n.previousElementSibling; v; v = v.previousElementSibling) {
+        const k = v.getBoundingClientRect().bottom <= oben + 1 ? this.eintrag(v) : null;
+        if (k) return { ...k, danach: null, davor: null };
+      }
+    }
+    return null;
   }
 
   eintrag(el) {
