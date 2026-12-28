@@ -35,7 +35,7 @@
  *                               Automationen, die sonst Google Maps starten)
  *   hinweis_navigation: "…"     Erklärung unter „Navigation“
  */
-const FK_VERSION = "1.17.1";
+const FK_VERSION = "1.17.2";
 
 // ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
 // Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.

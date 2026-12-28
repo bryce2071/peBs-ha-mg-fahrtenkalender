@@ -41,7 +41,7 @@ Die Karte lädt die Integration selbst – kein Eintrag unter „Ressourcen“ n
 ## Installation
 
 1. **Einstellungen → Marketplace → ⋮ → Benutzerdefinierte Repositories** und
-   `https://github.com/bryce2071/peBs-mg-fahrtenkalender` als **Integration** hinzufügen.
+   `https://github.com/bryce2071/peBs-ha-mg-fahrtenkalender` als **Integration** hinzufügen.
 2. „Fahrten-Kalender“ installieren und Home Assistant neu starten.
 3. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Fahrten-Kalender**:
    - **Kalender** für die Fahrten,

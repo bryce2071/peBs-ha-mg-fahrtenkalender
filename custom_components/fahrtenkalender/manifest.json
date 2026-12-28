@@ -13,11 +13,11 @@
     "http",
     "websocket_api"
   ],
-  "documentation": "https://github.com/bryce2071/peBs-mg-fahrtenkalender",
+  "documentation": "https://github.com/bryce2071/peBs-ha-mg-fahrtenkalender",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/bryce2071/peBs-mg-fahrtenkalender/issues",
+  "issue_tracker": "https://github.com/bryce2071/peBs-ha-mg-fahrtenkalender/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.17.1"
+  "version": "1.17.2"
 }
