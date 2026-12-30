@@ -379,7 +379,7 @@ async def test_loeschen_fehler(umgebung_bauen: Any) -> None:
 async def test_favoriten(umgebung_bauen: Any) -> None:
     u = await umgebung_bauen()
     assert (await u.dienst("favorit_speichern", name="Oma", ort="Hauptstraße 1,   Beispielstadt"))["liste"] == [
-        {"name": "Oma", "ort": "Hauptstraße 1, Beispielstadt"}
+        {"name": "Oma", "ort": "Hauptstraße 1, Beispielstadt", "n": 0}
     ]
     await u.dienst("favorit_speichern", name="Sport", ort="Halle 2")
     antwort = await u.dienst("favorit_speichern", name="Großmutter", ort="Hauptstraße 1, Beispielstadt", alt="Oma")
@@ -387,7 +387,7 @@ async def test_favoriten(umgebung_bauen: Any) -> None:
     assert u.zustand(FAVORITEN).state == "2"
     assert (await u.dienst("favorit_speichern", name="", ort="x"))["fehler"] == "Bitte Name und Adresse angeben."
     assert (await u.dienst("favorit_loeschen", name="sport"))["liste"] == [
-        {"name": "Großmutter", "ort": "Hauptstraße 1, Beispielstadt"}
+        {"name": "Großmutter", "ort": "Hauptstraße 1, Beispielstadt", "n": 0}
     ]
     assert (await u.dienst("favorit_loeschen", name="Sport"))["fehler"] == "Diesen Favoriten gibt es nicht (mehr)."
     for nr in range(29):
@@ -456,3 +456,10 @@ async def test_zuletzt_zaehlt_haeufigkeit(umgebung_bauen: Any) -> None:
     n = {x["ort"].lower(): x["n"] for x in u.kern.zuletzt}
     assert n == {"musterweg 5": 3, "altweg 1": 2}
     assert u.kern.zuletzt[0]["ort"] == "Musterweg 5"
+    # ab 1.18.1: die Zahl bleibt, auch wenn das Ziel aus „zuletzt“ herausfällt, und steht an den Favoriten
+    u.kern.favoriten = [{"name": "Oma", "ort": "Musterweg 5"}, {"name": "Neu", "ort": "Neuweg 9"}]
+    for i in range(20):
+        u.kern._zuletzt_merken(f"Füllweg {i}")
+    assert all("usterweg" not in x["ort"] for x in u.kern.zuletzt)
+    assert u.kern.favoriten_attribute()["liste"] == [
+        {"name": "Oma", "ort": "Musterweg 5", "n": 3}, {"name": "Neu", "ort": "Neuweg 9", "n": 0}]

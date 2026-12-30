@@ -35,7 +35,7 @@
  *                               Automationen, die sonst Google Maps starten)
  *   hinweis_navigation: "…"     Erklärung unter „Navigation“
  */
-const FK_VERSION = "1.18.0";
+const FK_VERSION = "1.18.1";
 
 // ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
 // Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
@@ -357,7 +357,7 @@ export function ortNorm(s) {
 
 export function favoritenAus(st) {
   const l = st && st.attributes && Array.isArray(st.attributes.liste) ? st.attributes.liste : [];
-  return l.filter((x) => x && x.name && x.ort).map((x) => ({ name: String(x.name), ort: String(x.ort) }));
+  return l.filter((x) => x && x.name && x.ort).map((x) => ({ name: String(x.name), ort: String(x.ort), n: Number(x.n) || 0 }));
 }
 
 // Zuletzt genutzte Ziele (Attribut zuletzt der Favoriten oder routen eines eigenen Sensors): neueste zuerst,
@@ -396,7 +396,8 @@ export function ortKurz(ort, max = 24) {
 
 export function ortExtraHtml(d, m) {
   const f = d.f;
-  const fav = d.favListe || m.favoriten || [];
+  const roh = d.favListe || m.favoriten || [];
+  const fav = ortNachHaeufigkeit(roh, ortHaeufig(m.routenSt, roh)); // ab 1.18.1: auch die ★-Knöpfe nach Häufigkeit
   const zul = zuletztAus(m.routenSt, fav);
   const aktiv = favFuerOrt(f.ort, fav);
   const edit = !!d.favEdit && fav.length > 0;
@@ -424,21 +425,26 @@ export function ortExtraHtml(d, m) {
 }
 
 // Wie oft ein Fahrziel schon eingetragen wurde: { normierter Ort: Anzahl } aus „zuletzt“ (gezählt ab 1.18.0)
-export function ortHaeufig(st) {
+export function ortHaeufig(st, fav) {
   const a = (st && st.attributes) || {};
   const r = Array.isArray(a.zuletzt) ? a.zuletzt : a.routen && typeof a.routen === "object" ? Object.values(a.routen) : [];
   const n = {};
-  for (const x of r) if (x && x.ort) n[ortNorm(x.ort)] = Math.max(n[ortNorm(x.ort)] || 0, Number(x.n) || 0);
+  for (const x of [...r, ...(fav || [])]) if (x && x.ort) n[ortNorm(x.ort)] = Math.max(n[ortNorm(x.ort)] || 0, Number(x.n) || 0);
   return n;
+}
+
+// Liste nach Häufigkeit: das am öftesten eingetragene Ziel zuerst, bei gleicher Zahl bleibt die bisherige Reihenfolge
+export function ortNachHaeufigkeit(liste, n) {
+  return (liste || []).map((x, i) => [x, i]).sort((a, b) => (n[ortNorm(b[0].ort)] || 0) - (n[ortNorm(a[0].ort)] || 0) || a[1] - b[1]).map((x) => x[0]);
 }
 
 // Vorschläge beim Tippen nach Häufigkeit: erst die Favoriten, dann die übrigen Ziele – jeweils das am öftesten
 // eingetragene zuerst; bei gleicher Zahl bleibt die bisherige Reihenfolge (Favoriten wie angelegt, sonst das neueste).
 export function ortDatalist(d, m) {
-  const n = ortHaeufig(m.routenSt);
-  const oft = (l) => l.map((x, i) => [x, i]).sort((a, b) => (n[ortNorm(b[0].ort)] || 0) - (n[ortNorm(a[0].ort)] || 0) || a[1] - b[1]).map((x) => x[0]);
-  const fav = oft(d.favListe || m.favoriten || []);
-  const zul = oft(zuletztAus(m.routenSt, fav, 12));
+  const roh = d.favListe || m.favoriten || [];
+  const n = ortHaeufig(m.routenSt, roh);
+  const fav = ortNachHaeufigkeit(roh, n);
+  const zul = ortNachHaeufigkeit(zuletztAus(m.routenSt, fav, 12), n);
   return fav.map((x) => `<option value="${esc(x.ort)}" label="★ ${esc(x.name)}"></option>`).join("") +
     zul.map((x) => `<option value="${esc(x.ort)}"></option>`).join("");
 }
@@ -599,7 +605,7 @@ export function hilfeAllgemeinHtml(m) {
     m.pkAktiv ? `Gelöschte Fahrten bleiben ${m.pkTage} Tage im Papierkorb (Symbol oben mit der Anzahl) und lassen sich wiederherstellen; direkt nach dem Löschen gibt es zusätzlich „Rückgängig“.` : "",
     `<b>Speichern:</b> Der Knopf in der Maske (Speichern, Merken) blinkt „Wird gespeichert …“. Danach schließt sich die Maske und die Karte meldet, was eingetragen ist – klappt es nicht, bleibt sie offen, der Knopf zeigt rot „✗ Nicht gespeichert“ und der Grund steht in der Maske.`,
     `<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, aktualisiert sich die Karte nicht, damit die Markierung bleibt; danach holt sie es nach.`,
-    `<b>Vorschläge beim Fahrziel nach Häufigkeit (neu in 1.18):</b> Tippst du ins Feld „Fahrziel“, stehen in der Vorschlagsliste erst deine Favoriten und dann die übrigen Ziele – jeweils das am öftesten eingetragene zuerst. Gezählt wird ab Version 1.18; bis dahin bleibt die Reihenfolge wie bisher (Favoriten wie angelegt, sonst das neueste zuerst). Die Knöpfe unter dem Feld bleiben unverändert: ★ Favoriten in deiner Reihenfolge, daneben die zuletzt genutzten Ziele.`,
+    `<b>Fahrziele nach Häufigkeit (neu in 1.18):</b> Die ★-Favoriten unter dem Feld „Fahrziel“ und die Vorschlagsliste beim Tippen sind nach Häufigkeit geordnet – das am öftesten eingetragene Ziel steht vorn; in der Vorschlagsliste erst die Favoriten, dann die übrigen Ziele. Gezählt wird ab Version 1.18; solange zwei Ziele gleich oft vorkommen, bleibt ihre bisherige Reihenfolge (Favoriten wie angelegt). „Zuletzt genutzt“ daneben bleibt nach Zeit geordnet.`,
     `<b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.`,
     `<b>Zuletzt aktualisiert (neu in 1.17):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.`,
     `<b>⟳ Termine neu abholen:</b> Drückst du das ⟳ oben, dreht es sich mit pulsierendem Ring, bis die Termine neu abgeholt sind – danach kurz ein grünes ✓, bei einem Problem ein rotes ⚠. Lädt die Karte von selbst neu, dreht sich das ⟳ ebenfalls.`,

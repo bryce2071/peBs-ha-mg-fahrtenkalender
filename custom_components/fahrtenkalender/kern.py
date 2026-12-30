@@ -107,7 +107,8 @@ class FahrtenKalenderKern:
         self._speicher: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self.papierkorb: list[dict[str, Any]] = []
         self.favoriten: list[dict[str, str]] = []
-        self.zuletzt: list[dict[str, str]] = []
+        self.zuletzt: list[dict[str, Any]] = []
+        self.haeufig: dict[str, int] = {}  # ab 1.18.1: wie oft jedes Fahrziel eingetragen wurde (Schlüssel ort_norm)
         self.geaendert: str | None = None
         self.entitaeten: dict[str, Any] = {}
         self._sperre = asyncio.Lock()
@@ -192,7 +193,10 @@ class FahrtenKalenderKern:
         }
 
     def favoriten_attribute(self) -> dict[str, Any]:
-        return {"liste": self._fav_liste(), "zuletzt": [dict(x) for x in self.zuletzt]}
+        return {
+            "liste": self._fav_liste(),
+            "zuletzt": [{**x, "n": self.haeufig.get(ort_norm(x.get("ort")), 1)} for x in self.zuletzt],
+        }
 
     # ------------------------------------------------------------------ Start, Speicher
 
@@ -209,6 +213,11 @@ class FahrtenKalenderKern:
             for x in daten.get("zuletzt") or []
             if isinstance(x, dict) and x.get("ort")
         ][:ZULETZT_MAX]
+        roh = daten.get("haeufig")
+        self.haeufig = {str(k): _anzahl(v) for k, v in roh.items()} if isinstance(roh, dict) else {}
+        for x in self.zuletzt:  # Stand 1.18.0: Zahl stand nur an „zuletzt“
+            k = ort_norm(x.get("ort"))
+            self.haeufig[k] = max(self.haeufig.get(k, 0), _anzahl(x.get("n")))
         self.geaendert = daten.get("geaendert")
         if self._pk_bereinigen():
             await self._speichern()
@@ -240,6 +249,7 @@ class FahrtenKalenderKern:
                 "papierkorb": self.papierkorb[:PK_MAX],
                 "favoriten": self.favoriten,
                 "zuletzt": self.zuletzt,
+                "haeufig": self.haeufig,
                 "geaendert": self.geaendert,
             }
         )
@@ -917,13 +927,13 @@ class FahrtenKalenderKern:
     # ------------------------------------------------------------------ Favoriten, zuletzt genutzt, neu laden
 
     def _fav_liste(self) -> list[dict[str, str]]:
-        return [dict(x) for x in self.favoriten]
+        return [{**x, "n": self.haeufig.get(ort_norm(x.get("ort")), 0)} for x in self.favoriten]
 
     def _zuletzt_merken(self, ort: str) -> None:
         n = ort_norm(ort)
         zeit = dt_util.now().isoformat(timespec="seconds")
-        bisher = sum(_anzahl(x.get("n")) for x in self.zuletzt if ort_norm(x.get("ort")) == n)
-        self.zuletzt = [{"ort": ort, "zeit": zeit, "n": bisher + 1}] + [
+        self.haeufig[n] = self.haeufig.get(n, 0) + 1
+        self.zuletzt = [{"ort": ort, "zeit": zeit, "n": self.haeufig[n]}] + [
             x for x in self.zuletzt if ort_norm(x.get("ort")) != n
         ]
         del self.zuletzt[ZULETZT_MAX:]

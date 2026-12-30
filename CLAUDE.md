@@ -158,14 +158,16 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Tests, Beispiele und Kommentare nur mit erfundenen Namen und Orten (z. B. „Musterstadt“): keine echten Namen,
   Adressen, Koordinaten, Kennzeichen, Vertrags- oder Versichertennummern, Zugangsdaten oder Messwerte.
 
-## Vorschläge beim Fahrziel nach Häufigkeit (ab 1.18.0, Wunsch vom 30.12.2026)
+## Fahrziele nach Häufigkeit (ab 1.18.0, Favoriten-Knöpfe ab 1.18.1; Wunsch vom 30.12.2026)
 
-- Ausnahme von der Regel „Auswahllisten von A bis Z“: Die Vorschlagsliste des Felds „Fahrziel“ (`<datalist id="fk-orte">`)
-  ist nach Häufigkeit geordnet – so vom Nutzer entschieden. Nicht alphabetisch sortieren, kein `PebsAz` darauf.
-- `kern._zuletzt_merken` zählt je Fahrziel `n` hoch (Einträge ohne `n` zählen als 1); Attribut `zuletzt` des
-  Favoriten-Sensors: `[{ort, zeit, n}]`. Gemerkt werden weiter höchstens `ZULETZT_MAX` Ziele (die neuesten).
-- Karte: `ortHaeufig(st)` liest die Zahlen, `ortDatalist` ordnet erst die Favoriten, dann die übrigen Ziele – jeweils
-  nach `n` absteigend, bei Gleichstand wie bisher (Favoriten wie angelegt, sonst das neueste zuerst). Die Knöpfe unter
-  dem Feld (`ortExtraHtml`) bleiben: Favoriten in der Reihenfolge des Nutzers, „zuletzt genutzt“ nach Zeit.
-- Kommt „zuletzt genutzt“ aus einem eigenen Sensor (`routen_entity` mit Attribut `routen`), gibt es keine Zahlen – dann
-  bleibt die alte Reihenfolge.
+- Ausnahme von der Regel „Auswahllisten von A bis Z“: Die ★-Favoriten unter dem Feld „Fahrziel“ und die Vorschlagsliste
+  (`<datalist id="fk-orte">`) sind nach Häufigkeit geordnet – so vom Nutzer entschieden. Nicht alphabetisch sortieren,
+  kein `PebsAz` darauf.
+- `kern.haeufig` = `{ort_norm: Anzahl}`, gespeichert, zählt bei jedem `_zuletzt_merken` hoch und bleibt auch, wenn ein
+  Ziel aus „zuletzt“ (höchstens `ZULETZT_MAX`) herausfällt. Der Favoriten-Sensor gibt die Zahl mit:
+  `liste [{name, ort, n}]`, `zuletzt [{ort, zeit, n}]`. `self.favoriten` selbst bleibt `{name, ort}`.
+- Karte: `ortHaeufig(st, fav)` liest die Zahlen, `ortNachHaeufigkeit(liste, n)` ordnet (bei Gleichstand bleibt die
+  bisherige Reihenfolge: Favoriten wie angelegt). Benutzt in `ortExtraHtml` (★-Knöpfe, auch beim Bearbeiten) und in
+  `ortDatalist` (erst Favoriten, dann die übrigen Ziele). „Zuletzt genutzt“ bleibt nach Zeit.
+- Gezählt wird erst ab 1.18.0; kommt „zuletzt genutzt“ aus einem eigenen Sensor (`routen_entity`), gibt es dort keine
+  Zahlen.
