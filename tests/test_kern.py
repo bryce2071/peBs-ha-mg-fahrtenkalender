@@ -445,3 +445,14 @@ async def test_zuletzt_genutzt(umgebung_bauen: Any) -> None:
     zuletzt = u.zustand(FAVORITEN).attributes["zuletzt"]
     assert len(zuletzt) == 12 and zuletzt[0]["ort"] == "Ort 0" and zuletzt[1]["ort"] == "Ort 12"
     assert KALENDER  # (genutzt, damit der Import bleibt)
+
+
+async def test_zuletzt_zaehlt_haeufigkeit(umgebung_bauen: Any) -> None:
+    """Ab 1.18.0: Jedes Eintragen zählt das Fahrziel hoch – daraus ordnet die Karte die Vorschläge nach Häufigkeit."""
+    u = await umgebung_bauen(gespeichert={"papierkorb": [], "favoriten": [], "zuletzt": [{"ort": "Altweg 1", "zeit": ""}]})
+    assert u.kern.zuletzt[0]["n"] == 1
+    for ort in ("Musterweg 5", "Altweg 1", "musterweg 5", "Musterweg 5"):
+        u.kern._zuletzt_merken(ort)
+    n = {x["ort"].lower(): x["n"] for x in u.kern.zuletzt}
+    assert n == {"musterweg 5": 3, "altweg 1": 2}
+    assert u.kern.zuletzt[0]["ort"] == "Musterweg 5"

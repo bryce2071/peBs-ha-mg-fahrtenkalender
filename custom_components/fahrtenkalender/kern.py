@@ -90,6 +90,14 @@ from .regeln import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def _anzahl(wert: Any) -> int:
+    """Wie oft ein Fahrziel schon eingetragen wurde (ab 1.18.0 gezählt; ältere Einträge zählen als 1)."""
+    try:
+        return max(1, int(wert))
+    except (TypeError, ValueError):
+        return 1
+
+
 class FahrtenKalenderKern:
     """Hält Papierkorb, Favoriten und zuletzt genutzte Fahrziele und führt die Dienste aus."""
 
@@ -197,7 +205,7 @@ class FahrtenKalenderKern:
             if isinstance(x, dict) and x.get("name") and x.get("ort")
         ]
         self.zuletzt = [
-            {"ort": str(x["ort"]), "zeit": str(x.get("zeit") or "")}
+            {"ort": str(x["ort"]), "zeit": str(x.get("zeit") or ""), "n": _anzahl(x.get("n"))}
             for x in daten.get("zuletzt") or []
             if isinstance(x, dict) and x.get("ort")
         ][:ZULETZT_MAX]
@@ -914,7 +922,10 @@ class FahrtenKalenderKern:
     def _zuletzt_merken(self, ort: str) -> None:
         n = ort_norm(ort)
         zeit = dt_util.now().isoformat(timespec="seconds")
-        self.zuletzt = [{"ort": ort, "zeit": zeit}] + [x for x in self.zuletzt if ort_norm(x.get("ort")) != n]
+        bisher = sum(_anzahl(x.get("n")) for x in self.zuletzt if ort_norm(x.get("ort")) == n)
+        self.zuletzt = [{"ort": ort, "zeit": zeit, "n": bisher + 1}] + [
+            x for x in self.zuletzt if ort_norm(x.get("ort")) != n
+        ]
         del self.zuletzt[ZULETZT_MAX:]
 
     async def async_favorit_speichern(self, d: dict[str, Any]) -> dict[str, Any]:

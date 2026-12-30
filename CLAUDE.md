@@ -157,3 +157,15 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   README stehen lassen.
 - Tests, Beispiele und Kommentare nur mit erfundenen Namen und Orten (z. B. „Musterstadt“): keine echten Namen,
   Adressen, Koordinaten, Kennzeichen, Vertrags- oder Versichertennummern, Zugangsdaten oder Messwerte.
+
+## Vorschläge beim Fahrziel nach Häufigkeit (ab 1.18.0, Wunsch vom 30.12.2026)
+
+- Ausnahme von der Regel „Auswahllisten von A bis Z“: Die Vorschlagsliste des Felds „Fahrziel“ (`<datalist id="fk-orte">`)
+  ist nach Häufigkeit geordnet – so vom Nutzer entschieden. Nicht alphabetisch sortieren, kein `PebsAz` darauf.
+- `kern._zuletzt_merken` zählt je Fahrziel `n` hoch (Einträge ohne `n` zählen als 1); Attribut `zuletzt` des
+  Favoriten-Sensors: `[{ort, zeit, n}]`. Gemerkt werden weiter höchstens `ZULETZT_MAX` Ziele (die neuesten).
+- Karte: `ortHaeufig(st)` liest die Zahlen, `ortDatalist` ordnet erst die Favoriten, dann die übrigen Ziele – jeweils
+  nach `n` absteigend, bei Gleichstand wie bisher (Favoriten wie angelegt, sonst das neueste zuerst). Die Knöpfe unter
+  dem Feld (`ortExtraHtml`) bleiben: Favoriten in der Reihenfolge des Nutzers, „zuletzt genutzt“ nach Zeit.
+- Kommt „zuletzt genutzt“ aus einem eigenen Sensor (`routen_entity` mit Attribut `routen`), gibt es keine Zahlen – dann
+  bleibt die alte Reihenfolge.

@@ -38,7 +38,7 @@ class PapierkorbSensor(FahrtenEntitaet, SensorEntity):
 
 
 class FavoritenSensor(FahrtenEntitaet, SensorEntity):
-    """Zustand = Anzahl der Favoriten; Attribute liste [{name, ort}] und zuletzt [{ort, zeit}]."""
+    """Zustand = Anzahl der Favoriten; Attribute liste [{name, ort}] und zuletzt [{ort, zeit, n}]."""
 
     _attr_icon = "mdi:star"
     _unrecorded_attributes = frozenset({"liste", "zuletzt"})
