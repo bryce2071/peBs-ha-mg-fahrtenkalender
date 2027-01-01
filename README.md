@@ -9,6 +9,8 @@ Ladeplanung die Fahrten einfach aus dem Kalender lesen.
 (single events and whole series), skip, delete and restore trips; titles say who drives which vehicle and, for EVs,
 the charge target. German user interface.*
 
+Alle Einstellungen der Karte lassen sich ab 1.20.0 im Karten-Editor von Home Assistant in Feldern ändern.
+
 ## Was dazugehört
 
 - **Karte `custom:fahrten-kalender`** – Liste der nächsten Tage oder Monatsansicht; Fahrt antippen = bearbeiten

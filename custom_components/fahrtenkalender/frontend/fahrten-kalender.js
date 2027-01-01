@@ -35,7 +35,7 @@
  *                               Automationen, die sonst Google Maps starten)
  *   hinweis_navigation: "…"     Erklärung unter „Navigation“
  */
-const FK_VERSION = "1.19.0";
+const FK_VERSION = "1.20.0";
 
 // ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
 // Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
@@ -599,6 +599,7 @@ export function hilfeAllgemeinHtml(m) {
   const person = ((m.cfg && m.cfg.personen) || [])[0] || "Alex";
   const beispiel = esc(`${fz.name} ${person} 80%`);
   return hilfeHtml(m, "allgemein", "Wichtig zu wissen", [
+    "<b>Einstellungen in Feldern (neu in 1.20):</b> Hinweistexte, übliche Abfahrt, Ladeziel und Startansicht änderst du so: Dashboard bearbeiten (Stift oben rechts), dann bei der Karte „Bearbeiten“. Alles steht dort in Feldern, ohne Code.",
     "<b>Fragezeichen über der Karte (neu in 1.19):</b> Alle Erklärungen stehen hinter dem Fragezeichen rechts über der Karte – oben die zur gerade gezeigten Ansicht (Liste, Monat oder gelöschte Fahrten), darunter das Allgemeine. Ein Tipp auf das Fragezeichen oder auf die grüne Zeile oben oder unten schließt sie wieder. In der Karte selbst stehen sie nicht mehr.",
     `Die Fahrten stehen in einem Kalender von Home Assistant${m.google ? " (Google-Kalender)" : ""}. Der Titel sagt, wer mit welchem Fahrzeug fährt und – bei Fahrzeugen mit Ladeplanung – wie weit geladen werden soll, z. B. „${beispiel}“. So liest die Ladeplanung die Fahrten direkt aus dem Kalender.`,
     `Statt einer Prozentzahl geht auch „nach Strecke“ (Ladeziel aus der Strecke) oder „zuhause nur Sonne“: kein Netzstrom für diese Fahrt, etwa weil am Ziel geladen wird – Sonnenüberschuss lädt trotzdem.`,
@@ -2737,7 +2738,95 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
   }
   // ------------------------------------------------------------------ Ende „Fragezeichen und Zahnrad“
 
+  // ------------------------------------------------------------------ Felder im Karten-Editor (gleich in allen peBs-Karten)
+  // Macht alle Einstellungen einer Karte im Editor von Home Assistant als Felder änderbar, ohne Code. Karten geben
+  // PebsFelder.form([...]) in getConfigForm() zurück, Zeilen einer Entitäten-Karte PebsFelder.element([...]) in getConfigElement()
+  // (dort kennt Home Assistant getConfigForm nicht). Lange Listen immer ans Ende, Überschriften und Farben nach oben.
+  // Keine Listen in Listen: Home Assistant öffnet je Eintrag ein Fenster, ein zweites darin geht nicht zuverlässig.
+  class PebsFelder {
+    static feld(name, label, selector, hilfe = "", mehr = {}) { return { name, label, selector, hilfe, ...mehr }; }
+    static text(name, label, hilfe, mehr) { return PebsFelder.feld(name, label, { text: {} }, hilfe, mehr); }
+    static langtext(name, label, hilfe) { return PebsFelder.feld(name, label, { text: { multiline: true } }, hilfe); }
+    static texte(name, label, hilfe) { return PebsFelder.feld(name, label, { text: { multiple: true } }, hilfe); }
+    static zahl(name, label, min, max, einheit, hilfe, step = 1) {
+      return PebsFelder.feld(name, label, { number: { min, max, step, mode: "box", ...(einheit ? { unit_of_measurement: einheit } : {}) } }, hilfe);
+    }
+    static schalter(name, label, hilfe) { return PebsFelder.feld(name, label, { boolean: {} }, hilfe); }
+    static symbol(name, label) { return PebsFelder.feld(name, label, { icon: {} }); }
+    static entitaet(name, label, domain, hilfe, mehr) {
+      return PebsFelder.feld(name, label, { entity: domain ? { filter: { domain } } : {} }, hilfe, mehr);
+    }
+    static wahl(name, label, werte, hilfe, mehr = {}) {
+      return PebsFelder.feld(name, label, { select: { mode: "dropdown", options: werte.map(([value, text]) => ({ value: String(value), label: text })), ...mehr } }, hilfe);
+    }
+    static liste(name, label, titel, zweite, felder, hilfe) {
+      const fields = Object.fromEntries(felder.map((f) => [f.name, { label: f.label, selector: f.selector, ...(f.required ? { required: true } : {}) }]));
+      return PebsFelder.feld(name, label, { object: { multiple: true, label_field: titel, ...(zweite ? { description_field: zweite } : {}), fields } }, hilfe);
+    }
+    // Aufklappbare Gruppe; mit name liegen die Werte darin unter diesem Namen, sonst direkt in der Karte
+    static gruppe(name, title, icon, schema, offen = false) {
+      return { name: name || title, type: "expandable", title, icon, expanded: offen, schema, ...(name ? {} : { flatten: true }) };
+    }
+    static form(schema) {
+      return { schema, computeLabel: (s) => s.label || s.title || s.name, computeHelper: (s) => s.hilfe || "" };
+    }
+    // Geleerte Felder kommen als undefined – sie sollen den Standard der Karte nicht überschreiben
+    static sauber(c) { return Object.fromEntries(Object.entries(c || {}).filter(([, w]) => w !== undefined && w !== null)); }
+    static element(schema) {
+      if (!customElements.get("pebs-felder-editor")) customElements.define("pebs-felder-editor", class extends HTMLElement {
+        set hass(h) { this._h = h; if (this._f) this._f.hass = h; }
+        setConfig(c) {
+          this._c = c;
+          if (!this._f) {
+            const f = (this._f = document.createElement("ha-form"));
+            Object.assign(f, this.felder);
+            f.addEventListener("value-changed", (ev) => {
+              ev.stopPropagation();
+              this._c = { ...this._c, ...ev.detail.value };
+              for (const k of Object.keys(this._c)) if (this._c[k] === undefined) delete this._c[k];
+              f.data = this._c;
+              this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._c }, bubbles: true, composed: true }));
+            });
+            this.appendChild(f);
+          }
+          this._f.hass = this._h;
+          this._f.data = c;
+        }
+      });
+      const e = document.createElement("pebs-felder-editor");
+      e.felder = PebsFelder.form(schema);
+      return e;
+    }
+  }
+  // ------------------------------------------------------------------ Ende „Felder im Karten-Editor“
+
   class FahrtenKalender extends HTMLElement {
+    static getConfigForm() {
+      const F = PebsFelder;
+      return F.form([
+        F.text("titel", "Überschrift"),
+        F.wahl("ansicht", "Ansicht beim Öffnen", [["liste", "Liste"], ["monat", "Monat"]], "Leer = wie in der Integration eingestellt."),
+        F.zahl("tage", "Zeitraum der Liste beim Öffnen", 1, 366, "Tage", "Leer = wie in der Integration eingestellt."),
+        F.schalter("navigation", "Schalter „Navigation“ je Fahrt anbieten"),
+        F.gruppe("", "Neue Fahrten", "mdi:car-clock", [
+          F.text("abfahrt", "Übliche Abfahrt", "Uhrzeit wie 07:00. Gilt nur, wenn darunter nichts gewählt ist."),
+          F.entitaet("abfahrt_entity", "Übliche Abfahrt aus diesem Helfer", "input_datetime"),
+          F.wahl("ladeziel_standard", "Ladeziel", [["strecke", "Automatisch nach Strecke"], ...[50, 60, 70, 80, 90, 100].map((n) => [n, `${n} %`])], "Leer = 100 %.", { custom_value: true }),
+        ]),
+        F.gruppe("", "Hinweistexte", "mdi:text-box-outline", [
+          F.langtext("hinweis_ohne_laden", "Bei Fahrzeugen ohne Ladeplanung"),
+          F.langtext("hinweis_nur_sonne", "Unter „Zuhause nur Sonne“"),
+          F.langtext("hinweis_navigation", "Unter „Navigation“"),
+        ]),
+        F.gruppe("", "Woher die Daten kommen (meist so lassen)", "mdi:database-outline", [
+          F.entitaet("entity", "Anderer Kalender als in der Integration", "calendar"),
+          F.texte("personen", "Andere Personen oder Reihenfolge als in der Integration"),
+          F.entitaet("signatur_entity", "Karte neu laden, wenn sich dieser Sensor ändert", "sensor"),
+          F.entitaet("routen_entity", "„Zuletzt genutzt“ aus diesem Sensor", "sensor"),
+        ]),
+      ]);
+    }
+
     // Rückmeldung beim Speichern in der Maske (Knopf blinkt, dann ✓ oder ✗); die Maske wird jedes Mal neu angelegt
     get _spDlg() {
       const wurzel = this._dlgHost && this._dlgHost.shadowRoot;
@@ -2793,7 +2882,7 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
     }
 
     setConfig(config) {
-      const cfg = { ...STANDARD, ...(config || {}) };
+      const cfg = { ...STANDARD, ...PebsFelder.sauber(config) };
       if (cfg.entity && !String(cfg.entity).startsWith("calendar.")) {
         throw new Error("entity muss eine Kalender-Entität sein (calendar.…) – oder weglassen, dann gilt der Kalender der Integration");
       }
