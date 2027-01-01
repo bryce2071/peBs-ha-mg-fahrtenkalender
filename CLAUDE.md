@@ -80,6 +80,7 @@ Tests: `python -m pytest -q tests`.
 
 ## Erklärungen in der Karte
 
+- Seit 1.19.0 stehen alle Erklärungen nur noch hinter dem Fragezeichen über der Karte (siehe „Fragezeichen über der Karte“) – nicht wieder in die Karte bauen.
 - Jede neue oder geänderte Funktion auch in den zugeklappten Erklärungen der Karte beschreiben – „Wichtig zu wissen“ (`hilfeAllgemeinHtml`) und „So funktioniert's“ der Ansicht (`hilfeAnsichtHtml`, auch für Gelöschte) –, damit man sie später nachlesen kann.
 - Baustein (Modul-Funktion) `hilfeHtml(m, key, titel, punkte, nachsatz)`: `<details class="pebs-hilfe" data-hilfe="…">`, leere Punkte fallen weg; Aufgeklapptes bleibt offen (`m.hilfeOffen`, Listener im Konstruktor). Eingebaut am 7.12.2026 (1.11.0).
 
@@ -171,3 +172,15 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   `ortDatalist` (erst Favoriten, dann die übrigen Ziele). „Zuletzt genutzt“ bleibt nach Zeit.
 - Gezählt wird erst ab 1.18.0; kommt „zuletzt genutzt“ aus einem eigenen Sensor (`routen_entity`), gibt es dort keine
   Zahlen.
+
+## Fragezeichen über der Karte (ab 1.19.0, gemeinsamer Baustein `PebsLeiste`)
+
+- Regel des Nutzers für alle peBs-Karten (30.12.2026): Erklärungen nur hinter einem Fragezeichen, Einstellungen nur hinter einem
+  Zahnrad, beide rechts über der Karte.
+- Bausteine `PebsKlappen` und `PebsLeiste` (unverändert aus peBs Familienaufgaben 1.25.0) stehen nach „Markieren und kopieren“;
+  `PebsKlappen.anbinden(shadowRoot)` im Konstruktor, der eigene Pfeil in `hilfeHtml` ist weg.
+- `karteHtml` enthält die Erklärungen nicht mehr. `_render()` ruft nach `shadowRoot.innerHTML = …` `PebsLeiste.zeichnen`:
+  `hilfeAnsichtHtml(m)` unter „Zur Ansicht „Liste““ / „… „Monat““ / „Zu den gelöschten Fahrten“, `hilfeAllgemeinHtml(m)` unter
+  „Allgemein“. Version in der Kopfzeile (`pebsVersion`). Eigene Einstellungen hat die Karte nicht (Geräte & Dienste);
+  `pebsEinstellungenPlatz()` für die Schalter von „peBs Menü-Zahlen“.
+- Geprüft am 1.1.2027: `pytest`, Test-Browser (echtes Chrome, erfundene Fahrten, 420 px). Nicht geprüft: echtes Home Assistant.
